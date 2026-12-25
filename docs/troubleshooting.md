@@ -72,7 +72,9 @@ The [negative fixture](../tests/negative/pam_format_regression.log) now contains
 & $python -m pytest .\tests\test_rules.py -k "test_pam or (test_positive and TestPasswordSpray)" -v
 ```
 
-Expected: **3 passed**. The two PAM tests check that the base selector matches, no final alert fires, and the parser extracts `spray01`, `192.168.126.129`, and `sshd`. The third checks the multi-account sample. The [original screenshot](evidence/06-pam-regressions.png) predates the field assertions.
+Expected: **3 passed**. The two PAM tests check that the base selector matches, no final alert fires, and the parser extracts `spray01`, `192.168.126.129`, and `sshd`. The third checks the multi-account sample. The [PAM regression screenshot](evidence/06-pam-regressions.png)
+confirms that both the PAM field extraction test and the
+authentication-format regression test passed successfully.
 
 ## Sigma passed validation but conversion failed
 
