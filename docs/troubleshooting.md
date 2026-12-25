@@ -31,7 +31,14 @@ if ($LASTEXITCODE -ne 0) { throw "ES|QL conversion failed" }
 if ($LASTEXITCODE -ne 0) { throw "Fixture tests failed" }
 ```
 
-**Earlier reference results:** [zero validation issues](evidence/01-sigma-validation.png), [generated SPL](evidence/02-splunk-conversion.png), [generated ES|QL](evidence/03-esql-conversion.png) and [37 passing tests in the original suite](evidence/07-pytest-results.png). The YAML-driven suite now contains 37 tests. The screenshots show query generation, not execution against live SIEM data.
+**Validation results:** [Zero validation issues](evidence/01-sigma-validation.png),
+[generated Splunk SPL](evidence/02-splunk-conversion.png),
+[generated Elasticsearch ES|QL](evidence/03-esql-conversion.png),
+and [37 passing automated tests](evidence/07-pytest-results.png).
+
+These results demonstrate successful Sigma validation, query generation,
+and automated testing. They do not demonstrate execution against live
+SIEM environments.
 
 ## Setup and file errors
 
