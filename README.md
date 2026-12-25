@@ -111,7 +111,9 @@ The [Splunk SPL](docs/evidence/02-splunk-conversion.png) and [Elasticsearch ES|Q
 python -m pytest tests/ -v
 ```
 
-The suite contains **37 tests** using nine log samples. The [earlier local result](docs/evidence/04-pytest-results.png) shows the original 27 tests, before the ten additional checks.
+The suite contains **37 tests** using nine log samples.
+The [automated test results](docs/evidence/07-pytest-results.png)
+confirm that all 37 tests passed successfully.
 
 ### Latest Local Validation Evidence
 
@@ -162,7 +164,7 @@ The [regression sample](tests/negative/pam_format_regression.log) contains one n
 python -m pytest tests/test_rules.py -k "test_pam" -v
 ```
 
-[View the original PAM regression result](docs/evidence/06-pam-regression.png)
+[View PAM parsing and regression results](docs/evidence/06-pam-regressions.png)
 
 ## Logsource and backend mapping
 
