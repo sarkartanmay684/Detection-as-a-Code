@@ -1,0 +1,33 @@
+message="*sshd*" message IN ("*Failed password*", "*Accepted password*", "*Accepted publickey*", "*Accepted keyboard-interactive*", "*authentication failure*") user="root" OR message IN ("*for root from*", "*for invalid user root*", "*user=root*")
+
+message="*sshd*" message IN ("*Failed password*", "*authentication failure*")
+
+| bin _time span=5m
+| stats count as event_count by _time src_ip user
+
+| search event_count >= 5
+
+message="*sshd*" message IN ("*Failed password*", "*authentication failure*")
+
+| bin _time span=10m
+| stats dc(user) as value_count by _time src_ip
+
+| search value_count >= 5
+
+message="*sshd*" message IN ("*Accepted password*", "*Accepted publickey*", "*Accepted keyboard-interactive*")
+
+| multisearch
+[ search message="*sshd*" message IN ("*Failed password*", "*authentication failure*")
+
+| bin _time span=5m
+| stats count as event_count by _time src_ip user
+
+| search event_count >= 5 | eval event_type="linux_ssh_repeated_failures" ]
+[ search message="*sshd*" message IN ("*Accepted password*", "*Accepted publickey*", "*Accepted keyboard-interactive*") | eval event_type="linux_ssh_successful_authentication" ]
+
+| bin _time span=15m
+| stats dc(event_type) as event_type_count by _time src_ip user
+
+| search event_type_count >= 2
+
+message IN ("*new user: name=*", "*type=ADD_USER*")

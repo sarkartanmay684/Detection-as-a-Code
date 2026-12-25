@@ -1,0 +1,22 @@
+from * metadata _id, _index, _version | where message like "*sshd*" and (message like "*Failed password*" or message like "*Accepted password*" or message like "*Accepted publickey*" or message like "*Accepted keyboard-interactive*" or message like "*authentication failure*") and (user=="root" or message like "*for root from*" or message like "*for invalid user root*" or message like "*user=root*")
+
+from * metadata _id, _index, _version | where message like "*sshd*" and (message like "*Failed password*" or message like "*authentication failure*")
+| eval timebucket=date_trunc(5minutes, @timestamp) | stats event_count=count() by timebucket, src_ip, user
+| where event_count >= 5
+
+from * metadata _id, _index, _version | where message like "*sshd*" and (message like "*Failed password*" or message like "*authentication failure*")
+| eval timebucket=date_trunc(10minutes, @timestamp) | stats value_count=count_distinct(user) by timebucket, src_ip
+| where value_count >= 5
+
+message like "*sshd*" and (message like "*Accepted password*" or message like "*Accepted publickey*" or message like "*Accepted keyboard-interactive*")
+
+from * metadata _id, _index, _version | where (from * metadata _id, _index, _version | where message like "*sshd*" and (message like "*Failed password*" or message like "*authentication failure*")
+| eval timebucket=date_trunc(5minutes, @timestamp) | stats event_count=count() by timebucket, src_ip, user
+| where event_count >= 5) or (message like "*sshd*" and (message like "*Accepted password*" or message like "*Accepted publickey*" or message like "*Accepted keyboard-interactive*"))
+| eval event_type=case(from * metadata _id, _index, _version | where message like "*sshd*" and (message like "*Failed password*" or message like "*authentication failure*")
+| eval timebucket=date_trunc(5minutes, @timestamp) | stats event_count=count() by timebucket, src_ip, user
+| where event_count >= 5, "linux_ssh_repeated_failures", message like "*sshd*" and (message like "*Accepted password*" or message like "*Accepted publickey*" or message like "*Accepted keyboard-interactive*"), "linux_ssh_successful_authentication")
+| eval timebucket=date_trunc(15minutes, @timestamp) | stats event_type_count=count_distinct(event_type) by timebucket, src_ip, user
+| where event_type_count >= 2
+
+from * metadata _id, _index, _version | where message like "*new user: name=*" or message like "*type=ADD_USER*"
