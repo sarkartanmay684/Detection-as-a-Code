@@ -113,6 +113,24 @@ python -m pytest tests/ -v
 
 The suite contains **37 tests** using nine log samples. The [earlier local result](docs/evidence/04-pytest-results.png) shows the original 27 tests, before the ten additional checks.
 
+### Latest Local Validation Evidence
+
+All 37 automated tests passed successfully with a process exit code of 0.
+The updated testing framework evaluates detection logic and correlation
+parameters directly from the project's Sigma YAML definitions.
+
+| Validation | Result | Evidence |
+|---|---|---|
+| Complete test execution | 37 tests collected | [Screenshot](docs/evidence/04-pytest-results.webp) |
+| Pytest final results | 37 passed, exit code 0 | [Screenshot](docs/evidence/07-pytest-results.webp) |
+| PAM field extraction and regression | 2 passed | [Screenshot](docs/evidence/06-pam-regression.webp) |
+| YAML threshold modification | 1 passed | [Screenshot](docs/evidence/08-yaml-threshold-test.webp) |
+
+The YAML threshold regression test confirms that modifying the
+detection threshold in a temporary copy of the Sigma rule changes
+the expected detection behavior without modifying the Python
+detection logic.
+
 | Test group | Count | What it checks |
 | --- | ---: | --- |
 | Rule metadata | 5 | Each YAML document has a valid UUID, the expected ATT&CK tag, false-positive examples, and a severity level. |
