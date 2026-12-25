@@ -1,0 +1,31 @@
+# Detection Coverage Matrix
+
+[Project overview](../README.md) · [Test data and sources](data-sources.md) · [Python tests](../tests/test_rules.py)
+
+## Covered techniques
+
+**Covered** means the project has a Sigma rule and a positive log sample for the specific behavior shown. It does not mean the rule detects every use of the technique or has been tested in a live SIEM.
+
+| ATT&CK ID | Technique | Sigma rule | Positive test | Status |
+| --- | --- | --- | --- | --- |
+| [T1110.001](https://attack.mitre.org/techniques/T1110/001/) | Password Guessing | [SSH brute force](../rules/ssh_brute_force.yml) | [At least 5 failures for one account from one IP in 5 minutes](../tests/positive/ssh_brute_force.log) | Covered |
+| [T1110.003](https://attack.mitre.org/techniques/T1110/003/) | Password Spraying | [SSH password spraying](../rules/ssh_password_spray.yml) | [Failures for at least 5 distinct accounts from one IP in 10 minutes](../tests/positive/ssh_password_spray.log) | Covered |
+| [T1078](https://attack.mitre.org/techniques/T1078/) | Valid Accounts | [SSH failures and success](../rules/successful_auth_after_failures.yml) | [Repeated failures and a successful login for the same IP and account within 15 minutes](../tests/positive/successful_auth_after_failures.log) | Covered |
+| [T1078.003](https://attack.mitre.org/techniques/T1078/003/) | Local Accounts | [Direct root login attempt](../rules/root_login_attempt.yml) | [Failed SSH authentication as root](../tests/positive/root_login_attempt.log) | Covered |
+| [T1136.001](https://attack.mitre.org/techniques/T1136/001/) | Local Account | [Local account creation](../rules/user_account_created.yml) | [A new local user recorded by `useradd`](../tests/positive/user_account_created.log) | Covered |
+
+## Known coverage gaps
+
+| ATT&CK ID | Technique | Current limitation |
+| --- | --- | --- |
+| [T1110.002](https://attack.mitre.org/techniques/T1110/002/) | Password Cracking | The rules monitor login attempts, not offline password cracking. |
+| [T1110.004](https://attack.mitre.org/techniques/T1110/004/) | Credential Stuffing | Login failures alone do not show whether someone reused leaked credentials. |
+| [T1098.004](https://attack.mitre.org/techniques/T1098/004/) | SSH Authorized Keys | No rule monitors changes to `authorized_keys`. |
+| [T1548.003](https://attack.mitre.org/techniques/T1548/003/) | Sudo and Sudo Caching | The tests treat [routine sudo activity](../tests/negative/sudo_usage.log) as benign. No rule detects sudo abuse. |
+| [T1556.003](https://attack.mitre.org/techniques/T1556/003/) | Pluggable Authentication Modules | The rules examine PAM login messages, not changes to PAM modules or configuration. |
+| [T1021.004](https://attack.mitre.org/techniques/T1021/004/) | SSH | The rules monitor authentication, not commands or lateral movement after login. |
+
+## Interpreting the results
+
+- **Event order:** The T1078 rule uses Sigma's [`temporal` correlation](https://sigmahq.io/sigma-specification/specification/sigma-correlation-rules-specification.html). It groups related events without enforcing their order. The Python test checks that the failures came before the successful login.
+- **PAM regression:** The [negative sample](../tests/negative/pam_format_regression.log) contains one failed SSH login for a non-root account. The test checks for PAM text and verifies that no alert fires. It does not independently verify the extracted username or source IP.
