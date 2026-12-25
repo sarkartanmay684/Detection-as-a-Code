@@ -2,58 +2,64 @@
 
 [Project overview](../README.md) · [Coverage matrix](coverage-matrix.md) · [Troubleshooting](troubleshooting.md)
 
-The five detections use **nine test files: five positive and four negative**. Each file is a fixture, a small set of log lines chosen to test one behavior. The [Python test harness](../tests/test_rules.py) reads these files directly. A fresh checkout does not need the full source logs, a running SSH server or a SIEM.
+The [test suite](../tests/test_rules.py) uses **five positive and four negative samples**. Each sample is a small log file, called a fixture, that tests one scenario. The tests run with the files in this repository. They do not require the full source logs or a live SIEM.
 
-## Source logs
+## Dataset sources
 
-| Local source | Lines | Role in the project |
+| Source file | Records | Origin and use |
 | --- | ---: | --- |
-| `auth.log` | 206 | OpenSSH failures and accepted passwords. The same login appears in two tests with different histories. |
-| `Linux_2k.log` | 2,000 | Mixed Linux system log. The ten root-login records match [Loghub's Linux sample, lines 4–13](https://github.com/logpai/loghub/blob/master/Linux/Linux_2k.log#L4-L13). |
-| `sift_auth.log` | 296 | SIFT lab events from SSH, PAM, `useradd`, `sudo` and cron. |
-| `password_spray.log` | 15 | A subset of `sift_auth.log` containing the OpenSSH failed-password messages for five lab accounts. |
-| `normal_sudo.log` | 1 | A reference example. It matches line 280 of `sift_auth.log` and is already included in the five-line sudo test. |
+| `auth.log` | 206 | OpenSSH authentication log from the project archive. It supplies the brute-force, failed-and-successful login, and login-only samples. The original publisher and download URL are unverified. |
+| `Linux_2k.log` | 2,000 | The Linux syslog sample from [LogPAI's Loghub](https://github.com/logpai/loghub/blob/master/Linux/Linux_2k.log#L4-L13), also used in the [Linux log analysis project](https://github.com/sarkartanmay684/Linux-Log-File-Analysis-Automation-and-SIEM-Visualization). Lines 4–13 contain the ten root-login attempts. |
+| `sift_auth.log` | 296 | Authentication records from the SIFT Workstation lab. They include account creation, SSH and PAM failures, sudo commands and cron sessions. |
+| `password_spray.log` | 15 | An extract of the SIFT lab log, not a separate collection. It matches every third line of `sift_auth.log` from 214 through 256, starting at 214. |
+| `normal_sudo.log` | 1 | A reference copy of line 280 of `sift_auth.log`. That event is already in the sudo sample. The tests do not load this file separately. |
 
-The last two files overlap with the SIFT log. They are not independent data collections. The source for `auth.log` is recorded here at the file level because its original download location was not verified.
+To identify the specific `auth.log` used here, its SHA-256 digest is `90a91a8860e1aa2286352724d2b28fda5a708a2f9262a1a2e96d2d6755dd3127`. This identifies the archived copy, not its publisher.
 
-## From log lines to test cases
+## From source logs to test cases
 
-Line numbers below are **one-based and inclusive** in the source copies used for this project. The linked files contain the selected messages in source order. Counts exclude blank lines and represent log records, not alerts.
+Line numbers start at 1 and include both ends of each range. Counts refer to nonblank log records, not alerts.
 
 ### Positive fixtures
 
-Each sample should trigger its corresponding detection. A positive test does not require every other detection to stay quiet.
+Each sample should trigger its corresponding detection.
 
-| Fixture | Source lines | Records | Expected behavior |
+| Detection and test file | Source lines | Records | What the sample tests |
 | --- | --- | ---: | --- |
-| [ssh_brute_force.log](../tests/positive/ssh_brute_force.log) | `auth.log`: 1–2, 24–119 | 98 | One source makes 98 failed attempts against one account in 82 seconds. The threshold is 5 failures in 5 minutes. |
-| [ssh_password_spray.log](../tests/positive/ssh_password_spray.log) | `password_spray.log`: 1–15 | 15 | One source targets five distinct accounts within 10 minutes. Each account appears three times across the full sample. |
-| [successful_auth_after_failures.log](../tests/positive/successful_auth_after_failures.log) | `auth.log`: 104–119, 186 | 17 | A login succeeds 88 seconds after 16 failures for the same account and source, within the 15-minute correlation window. |
-| [root_login_attempt.log](../tests/positive/root_login_attempt.log) | `Linux_2k.log`: 4–13 | 10 | PAM reports failed SSH authentication with `user=root`. A direct root attempt does not require a count threshold. |
-| [user_account_created.log](../tests/positive/user_account_created.log) | `sift_auth.log`: 122–123, 132–133, 142–143, 152–153, 162–163 | 10 | Five `new user:` messages match. The five accompanying `new group:` messages provide context. |
+| [SSH brute force](../tests/positive/ssh_brute_force.log) | `auth.log`: 1–2, 24–119 | 98 | One source IP generates 98 failures for one account in 82 seconds, exceeding the threshold of five in five minutes. |
+| [SSH password spraying](../tests/positive/ssh_password_spray.log) | `password_spray.log`: 1–15 | 15 | One IP reaches five distinct accounts in the first 8 minutes and 2 seconds. Each account appears three times across the full sample. |
+| [Successful authentication after failures](../tests/positive/successful_auth_after_failures.log) | `auth.log`: 104–119, 186 | 17 | An accepted login follows 16 failures for the same account and IP by 88 seconds. The sample has this order, but the rule uses unordered `temporal` correlation. |
+| [Direct root login attempts](../tests/positive/root_login_attempt.log) | `Linux_2k.log`: 4–13 | 10 | The SSH failure messages identify the account as `user=root`. The remote host is a hostname, so the match does not depend on extracting an IPv4 address. |
+| [Local user account creation](../tests/positive/user_account_created.log) | `sift_auth.log`: 122–123, 132–133, 142–143, 152–153, 162–163 | 10 | Five `new user:` messages match. The five accompanying `new group:` messages provide context. |
 
 ### Negative fixtures
 
-| Fixture | Source lines | Records | Why the sample should stay quiet |
+| Test case and file | Source lines | Records | Why no final alert is expected |
 | --- | --- | ---: | --- |
-| [normal_successful_login.log](../tests/negative/normal_successful_login.log) | `auth.log`: 186, 193 | 2 | The sample contains two accepted logins without a preceding failure cluster. |
-| [sudo_usage.log](../tests/negative/sudo_usage.log) | `sift_auth.log`: 280, 285, 288, 291, 294 | 5 | Running a command through `sudo` is not a direct SSH login. |
-| [cron_authentication.log](../tests/negative/cron_authentication.log) | `sift_auth.log`: 5–6, 78–79, 170–179, 181–182, 208–209, 258–259, 278–279, 283–284 | 24 | Twelve cron sessions open and close. The service is cron, even when the account is root. |
-| [pam_format_regression.log](../tests/negative/pam_format_regression.log) | `sift_auth.log`: 213 | 1 | One non-root SSH failure in PAM format falls below both correlation thresholds. |
+| [PAM format regression](../tests/negative/pam_format_regression.log) | `sift_auth.log`: 213 | 1 | The parser must extract the username, source IP and SSH service. This single non-root failure must match the base failure rule without triggering an alert. |
+| [Successful logins only](../tests/negative/normal_successful_login.log) | `auth.log`: 186, 193 | 2 | Two accepted logins appear without a cluster of failures. |
+| [Routine sudo activity](../tests/negative/sudo_usage.log) | `sift_auth.log`: 280, 285, 288, 291, 294 | 5 | Running a command with sudo is not a direct SSH login. |
+| [Cron authentication](../tests/negative/cron_authentication.log) | `sift_auth.log`: 5–6, 78–79, 170–179, 181–182, 208–209, 258–259, 278–279, 283–284 | 24 | Twelve cron sessions open and close. Even when the account is root, the service is cron, not SSH. |
 
-## Why the same login appears twice
+## Sample preparation and sanitization
 
-At **09:41:19**, SSH accepted a password. The negative sample starts with that event. The positive sample also includes 16 failures at **09:39:51** for the same source and account. The earlier failures change the result even though the login line is identical. The negative label describes the test input, not a judgment that the original session was harmless.
+**The samples are filtered excerpts, not anonymized logs.** All 182 nonblank records match the corresponding lines in the archived source copies when read as text, ignoring line endings and any initial UTF-8 byte order mark. Selection removed unrelated records but preserved message text, timestamps, usernames, hostnames and IP addresses where present. This comparison cannot establish whether anyone modified the logs before collection.
 
-This reuse explains the totals: **182 nonblank lines, 165 distinct lines**. The positive sequence reuses 16 lines from the brute-force sample and one from the login-only sample. Run the fixtures separately. Concatenating them would count the same events twice.
+- **Avoid counting one attempt twice.** Lines 213 and 214 of `sift_auth.log` share an SSH process ID. The spray sample uses the OpenSSH failed-password messages. The separate regression sample uses the PAM message with `rhost=` and `user=` fields.
+- **Keep test cases separate.** The accepted login at 09:41:19 appears in two samples. One includes 16 failures at 09:39:51 and the other has none. Those 16 failures also appear in the brute-force sample. This accounts for **165 distinct lines across 182 records**. Combining the files would count some events twice.
+- **Review new samples before publication.** Keep full logs private. Remove secrets and replace sensitive identifiers consistently across related events. If a field changes, update the corresponding test expectations and rerun the suite.
 
-## Preparing and checking samples
+The parser assigns the year 2000 to yearless syslog timestamps for time comparisons only. It does not change the saved log lines or establish the collection year.
 
-1. Select complete records for a single scenario. Keep timestamps, service names, account relationships and event order intact. Save one message per line in UTF-8 without shell prompts, line numbers or column headings.
-2. Check for two messages describing one attempt. In `sift_auth.log`, lines 213 and 214 share an SSH process ID. The first is a PAM failure and the second is an OpenSSH failure. The spray test uses only the OpenSSH lines (214 through 256, every third line). The regression test keeps the first PAM line separately.
-3. Review the extract for secrets and personal or internal identifiers before publishing. If replacing a username or address, use the same replacement everywhere it appears so grouping still works. Keep the full logs outside the public repository.
-4. Run `python -m pytest tests/ -v` from the repository root. Check the [full test result](evidence/04-pytest-results.png) and the [PAM regression result](evidence/06-pam-regression.png).
+## Verify the samples
 
-The harness keeps the complete `message` and extracts `timestamp`, `src_ip` and `user`. It assigns the year 2000 to yearless syslog dates for comparison. This is not the collection year. It extracts IPv4 addresses, not hostnames or IPv6 addresses. The root-login fixture therefore tests the username and message, not source-IP grouping.
+After [installing the dependencies](../README.md#installation), run these commands from the repository root:
 
-See the [project report](Detection-as-Code-Project-Report.pdf) for the investigation and the [troubleshooting guide](troubleshooting.md#when-a-converted-query-behaves-differently) for differences between Python and SIEM time windows.
+```bash
+python -m pytest tests/ -v
+python -m pytest tests/test_rules.py -k "test_pam" -v
+```
+
+The second command runs the two PAM checks included in the full suite. The tests verify detection behavior, not the origin of the logs.
+
+[Full test results](evidence/07-pytest-results.png) · [PAM checks](evidence/06-pam-regressions.png) · [Project report](Detection-as-Code-Project-Report.pdf)
