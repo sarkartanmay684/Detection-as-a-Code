@@ -31,7 +31,7 @@ if ($LASTEXITCODE -ne 0) { throw "ES|QL conversion failed" }
 if ($LASTEXITCODE -ne 0) { throw "Fixture tests failed" }
 ```
 
-**Reference results:** [zero validation issues](evidence/01-sigma-validation.png), [generated SPL](evidence/02-splunk-conversion.png), [generated ES|QL](evidence/03-esql-conversion.png) and [27 passing tests](evidence/04-pytest-results.png). The screenshots show query generation, not execution against live SIEM data.
+**Earlier reference results:** [zero validation issues](evidence/01-sigma-validation.png), [generated SPL](evidence/02-splunk-conversion.png), [generated ES|QL](evidence/03-esql-conversion.png) and [27 passing tests in the original suite](evidence/04-pytest-results.png). The YAML-driven suite now contains 37 tests. The screenshots show query generation, not execution against live SIEM data.
 
 ## Setup and file errors
 
@@ -62,10 +62,10 @@ The initial negative fixture contained failed logins for five different accounts
 The [negative fixture](../tests/negative/pam_format_regression.log) now contains one non-root `pam_unix(sshd:auth): authentication failure` record. The [positive fixture](../tests/positive/ssh_password_spray.log) retains the multi-account sequence. Check both cases together:
 
 ```powershell
-& $python -m pytest .\tests\test_rules.py -k "pam_format_regression or (test_positive and ssh_password_spray)" -v
+& $python -m pytest .\tests\test_rules.py -k "test_pam or (test_positive and TestPasswordSpray)" -v
 ```
 
-Expected: **2 passed**. The [PAM test](evidence/06-pam-regression.png) checks that the sample includes PAM text and produces no final alert. It does not independently assert that the parser extracted the correct IP address and username.
+Expected: **3 passed**. The two PAM tests check that the base selector matches, no final alert fires, and the parser extracts `spray01`, `192.168.126.129`, and `sshd`. The third checks the multi-account sample. The [original screenshot](evidence/06-pam-regression.png) predates the field assertions.
 
 ## Sigma passed validation but conversion failed
 
@@ -87,7 +87,7 @@ To isolate a recurrence:
 
 ## When a converted query behaves differently
 
-The [Python harness](../tests/test_rules.py) loads the YAML but implements the matching logic in Python. Two differences matter when comparing its results with generated queries:
+The [Python harness](../tests/test_rules.py) reads detections, rule references, grouping fields and correlation settings from YAML. It evaluates the subset used here, not generated backend queries. Check these points before comparing results:
 
 - **Window boundaries.** The first five accounts in the spray fixture appear from 09:34:34 to 09:42:36. A rolling ten-minute window includes all five. Fixed ten-minute buckets split that group at 09:40, with two accounts before the boundary and three after. Compare that first group separately from the later attempts.
-- **Event order.** The Python test looks for earlier failures before a success. The Sigma rule uses `temporal` correlation. Verify ordering in the target backend with both the original sequence and a reversed sequence before treating a match as proof that the success came last.
+- **Event order.** The Sigma rule uses unordered `temporal` correlation. The test changes timestamps so a success comes first and still expects a match. Inspect the event sequence before inferring that the success came last.
