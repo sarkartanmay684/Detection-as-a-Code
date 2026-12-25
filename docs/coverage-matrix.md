@@ -27,5 +27,5 @@
 
 ## Interpreting the results
 
-- **Event order:** The T1078 rule uses Sigma's [`temporal` correlation](https://sigmahq.io/sigma-specification/specification/sigma-correlation-rules-specification.html). It groups related events without enforcing their order. The Python test checks that the failures came before the successful login.
-- **PAM regression:** The [negative sample](../tests/negative/pam_format_regression.log) contains one failed SSH login for a non-root account. The test checks for PAM text and verifies that no alert fires. It does not independently verify the extracted username or source IP.
+- **Event order:** The T1078 rule uses Sigma's [`temporal` correlation](https://sigmahq.io/sigma-specification/specification/sigma-correlation-rules-specification.html). It groups related events without enforcing their order. The Python tests confirm that either order can match. Check event timestamps before reporting that a login followed repeated failures.
+- **PAM regression:** The [negative sample](../tests/negative/pam_format_regression.log) contains one failed SSH login for a non-root account. The tests verify `user=spray01`, `src_ip=192.168.126.129`, and `service=sshd`. The event must match the base failure selector without triggering a final alert.
