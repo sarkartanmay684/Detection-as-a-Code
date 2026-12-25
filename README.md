@@ -245,11 +245,35 @@ The coverage matrix also identifies techniques that are intentionally outside th
 
 ## CI Status
 
+The GitHub Actions workflow automatically validates detection rules on every push and pull request.
 [GitHub Actions run #24](https://github.com/sarkartanmay684/Detection-as-a-Code/actions/runs/51658490120) passed on commit `f2e7809`. The [local test results](docs/evidence/04-pytest-results.png) show **27 tests passed**, including the PAM regression test.
 
 The [validation workflow](.github/workflows/validate.yml) runs on pushes, pull requests and manual starts. It installs the pinned dependencies on Ubuntu with Python 3.12, lists the Sigma targets, checks the rules, converts them to Splunk SPL and Elasticsearch ES|QL, then runs pytest.
 
 See the [workflow history](https://github.com/sarkartanmay684/Detection-as-a-Code/actions/workflows/validate.yml) for the latest results.
+
+### Validation checks
+
+- Sigma rule syntax and metadata validation
+- Splunk SPL query conversion
+- Elasticsearch ES|QL query conversion
+- Positive and negative fixture testing
+- PAM format regression testing
+- UUID uniqueness validation
+
+### Verified results
+
+- Five Sigma detection rules validated.
+- Successfully converted rules to Splunk SPL and Elasticsearch ES|QL.
+- All 27 local pytest tests passed.
+- GitHub Actions workflow completed successfully.
+
+### Validation evidence
+
+- [Successful GitHub Actions Run](https://github.com/sarkartanmay684/Detection-as-a-Code/actions/runs/51658490120)
+- [GitHub Actions Screenshot](docs/evidence/05-github-actions.png)
+- [Pytest Results](docs/evidence/04-pytest-results.png)
+- [PAM Regression Test](docs/evidence/06-pam-regression.png)
 
 ## References
 
