@@ -178,11 +178,39 @@ The [coverage matrix](docs/coverage-matrix.md) lists the five ATT&CK mappings an
 - **Password spraying:** The rule counts distinct accounts, not passwords. Shared jump hosts or misconfigured automation can produce a similar pattern.
 - **Account creation:** A new account can be part of approved onboarding. Check provisioning records before escalating.
 
-## CI status
+## Continuous Integration Validation
 
-The [GitHub Actions workflow](.github/workflows/validate.yml) runs on pushes, pull requests, and manual starts. It validates the rules, converts them to SPL and ES|QL, then runs pytest. If a conversion fails, later steps may be skipped.
+The [GitHub Actions workflow](.github/workflows/validate.yml)
+automatically validates the detection rules on every push,
+pull request, and manual workflow execution.
 
-The badge above links to the [current workflow history](https://github.com/sarkartanmay684/Detection-as-a-Code/actions/workflows/validate.yml). [Run #24](https://github.com/sarkartanmay684/Detection-as-a-Code/actions/runs/51658490120) and its [screenshot](docs/evidence/05-github-actions.png) document a successful run on commit `f2e7809`, not the status of later commits.
+### Validation Results
+
+| Validation Stage | Result |
+|---|---|
+| Dependency installation | ✅ Passed |
+| Sigma rule validation | ✅ Passed |
+| Splunk SPL conversion | ✅ Passed |
+| Elasticsearch ES\|QL conversion | ✅ Passed |
+| Automated Python testing | ✅ 37 passed |
+| PAM parsing and regression testing | ✅ Passed |
+| YAML-driven regression testing | ✅ Passed |
+
+### GitHub Actions Evidence
+
+- [Successful GitHub Actions Run #63](https://github.com/sarkartanmay684/Detection-as-a-Code/actions/runs/51846733432)
+- [CI Workflow Validation Screenshot](docs/evidence/09-github-actions.png)
+- [CI Automated Testing Results - 37 Passed](docs/evidence/10-github-actions.png)
+- [Complete Workflow History](https://github.com/sarkartanmay684/Detection-as-a-Code/actions/workflows/validate.yml)
+
+### Validation Scope
+
+The CI workflow verifies Sigma rule validation, query conversion,
+and automated detection testing using positive and negative
+log samples.
+
+These checks do not verify deployment or query execution against
+live Splunk or Elasticsearch environments.
 
 ## References
 
