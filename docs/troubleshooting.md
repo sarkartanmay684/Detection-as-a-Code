@@ -31,7 +31,7 @@ if ($LASTEXITCODE -ne 0) { throw "ES|QL conversion failed" }
 if ($LASTEXITCODE -ne 0) { throw "Fixture tests failed" }
 ```
 
-**Earlier reference results:** [zero validation issues](evidence/01-sigma-validation.png), [generated SPL](evidence/02-splunk-conversion.png), [generated ES|QL](evidence/03-esql-conversion.png) and [27 passing tests in the original suite](evidence/04-pytest-results.png). The YAML-driven suite now contains 37 tests. The screenshots show query generation, not execution against live SIEM data.
+**Earlier reference results:** [zero validation issues](evidence/01-sigma-validation.png), [generated SPL](evidence/02-splunk-conversion.png), [generated ES|QL](evidence/03-esql-conversion.png) and [37 passing tests in the original suite](evidence/07-pytest-results.png). The YAML-driven suite now contains 37 tests. The screenshots show query generation, not execution against live SIEM data.
 
 ## Setup and file errors
 
@@ -65,7 +65,7 @@ The [negative fixture](../tests/negative/pam_format_regression.log) now contains
 & $python -m pytest .\tests\test_rules.py -k "test_pam or (test_positive and TestPasswordSpray)" -v
 ```
 
-Expected: **3 passed**. The two PAM tests check that the base selector matches, no final alert fires, and the parser extracts `spray01`, `192.168.126.129`, and `sshd`. The third checks the multi-account sample. The [original screenshot](evidence/06-pam-regression.png) predates the field assertions.
+Expected: **3 passed**. The two PAM tests check that the base selector matches, no final alert fires, and the parser extracts `spray01`, `192.168.126.129`, and `sshd`. The third checks the multi-account sample. The [original screenshot](evidence/06-pam-regressions.png) predates the field assertions.
 
 ## Sigma passed validation but conversion failed
 
