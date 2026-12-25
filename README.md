@@ -122,7 +122,7 @@ parameters directly from the project's Sigma YAML definitions.
 | Validation | Result | Evidence |
 |---|---|---|
 | Complete test execution | 37 tests collected | [Screenshot](docs/evidence/04-pytest_result.png) |
-| Pytest final results | 37 passed, exit code 0 | [Screenshot](docs/evidence/07-pytest-results.webp) |
+| Pytest final results | 37 passed, exit code 0 | [Screenshot](docs/evidence/07-pytest-results.png) |
 | PAM field extraction and regression | 2 passed | [Screenshot](docs/evidence/06-pam-regression.webp) |
 | YAML threshold modification | 1 passed | [Screenshot](docs/evidence/08-yaml-threshold-test.webp) |
 
