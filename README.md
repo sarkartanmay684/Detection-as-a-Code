@@ -37,7 +37,7 @@ The sequence warrants investigation, but it does not establish that the account 
 | [Direct root login](rules/root_login_attempt.yml) | [T1078.003](https://attack.mitre.org/techniques/T1078/003/) Local Accounts | A successful or failed SSH login involving the root account. |
 | [Local account creation](rules/user_account_created.yml) | [T1136.001](https://attack.mitre.org/techniques/T1136/001/) Local Account | A Linux `useradd` message containing `new user: name=` or an audit record containing `type=ADD_USER`. |
 
-**Event order matters.** The Sigma rule for SSH failures and success uses `temporal` correlation. It groups related events within a time window without enforcing their order. The Python test checks that the failures precede the successful login. Review the original timestamps before concluding that the login came last.
+**Event order matters.** The Sigma rule for SSH failures and success uses `temporal` correlation. It groups related events within a time window without enforcing their order. The [test suite](tests/test_rules.py) also moves the success to one second **before** the first failure and expects a match. Check the raw timestamps before concluding that the login came last.
 
 ## Repository structure
 
@@ -111,7 +111,7 @@ The [Splunk SPL](docs/evidence/02-splunk-conversion.png) and [Elasticsearch ES|Q
 python -m pytest tests/ -v
 ```
 
-The [recorded local run](docs/evidence/04-pytest-results.png) shows **27 tests passed** across nine sample files.
+The suite contains **37 tests** using nine log samples. The [earlier local result](docs/evidence/04-pytest-results.png) shows the original 27 tests, before the ten additional checks.
 
 | Test group | Count | What it checks |
 | --- | ---: | --- |
@@ -119,21 +119,32 @@ The [recorded local run](docs/evidence/04-pytest-results.png) shows **27 tests p
 | UUID uniqueness | 1 | No two documents share an identifier. |
 | Positive samples | 5 | Each detection matches its corresponding sample. |
 | Negative samples | 15 | Each of the five detections stays quiet for normal logins, sudo activity, and cron sessions. |
-| PAM regression | 1 | A single non-root SSH failure in PAM format produces no alert. |
+| PAM regression | 2 | One non-root failure matches the base SSH selector without firing a final alert. A separate test verifies the username, IP, and service. |
+| YAML behavior | 5 | Changing the threshold, selector, condition, grouping, time window, or distinct field changes the match as expected. |
+| Temporal correlation | 2 | Check both event orders, unrelated accounts and IPs, the outer window, and the nested failure threshold. |
+| Invalid rules | 2 | Reject missing rule references and unsupported syntax. |
 
-The [test harness](tests/test_rules.py) loads the YAML and implements matching logic in Python. The tests check that implementation against the samples. They do not execute the generated SPL or ES|QL, so a change to a Sigma threshold also needs a review of the Python logic.
+The [test harness](tests/test_rules.py) reads each YAML document and resolves rule names and IDs across files. It evaluates the selectors and conditions used here, including literal matches, `|contains`, lists, Boolean expressions, and `1 of selection_*`. The YAML supplies the grouping fields, time windows, and thresholds for `event_count`, `value_count`, and unordered `temporal` correlation.
+
+For example, `test_yaml_threshold_change` writes temporary copies of the brute-force rule. With `gte: 5`, five failures match. Changing only the copy to `gte: 10` means nine are insufficient and ten match. The repository rules stay unchanged.
+
+This evaluator covers the features used in this project, not all Sigma syntax. It does not run SPL or ES|QL. Run the same tests with Python's standard runner and PyYAML if pytest is unavailable:
+
+```bash
+python -m unittest discover -s tests -v
+```
 
 ### PAM format regression test
 
 OpenSSH can report a failure as `Failed password for ... from ...`. A Pluggable Authentication Modules (PAM) record can instead contain `pam_unix(sshd:auth): authentication failure`, with the source and account in `rhost=` and `user=`.
 
-The [regression sample](tests/negative/pam_format_regression.log) contains one non-root failure. The test checks for PAM text and verifies that no detection fires. It does not independently assert the extracted username or IP address.
+The [regression sample](tests/negative/pam_format_regression.log) contains one non-root failure. The parser must return `user=spray01`, `src_ip=192.168.126.129`, and `service=sshd`. The base SSH failure rule must match, while the single event must not trigger any final alert.
 
 ```bash
-python -m pytest tests/test_rules.py::test_pam_format_regression -v
+python -m pytest tests/test_rules.py -k "test_pam" -v
 ```
 
-[View the recorded PAM result](docs/evidence/06-pam-regression.png)
+[View the original PAM regression result](docs/evidence/06-pam-regression.png)
 
 ## Logsource and backend mapping
 
