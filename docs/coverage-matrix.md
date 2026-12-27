@@ -10,7 +10,7 @@
 | --- | --- | --- | --- | --- |
 | [T1110.001](https://attack.mitre.org/techniques/T1110/001/) | Password Guessing | [SSH brute force](../rules/ssh_brute_force.yml) | [At least 5 failures for one account from one IP in 5 minutes](../tests/positive/ssh_brute_force.log) | Covered |
 | [T1110.003](https://attack.mitre.org/techniques/T1110/003/) | Password Spraying | [SSH password spraying](../rules/ssh_password_spray.yml) | [Failures for at least 5 distinct accounts from one IP in 10 minutes](../tests/positive/ssh_password_spray.log) | Covered |
-| [T1078](https://attack.mitre.org/techniques/T1078/) | Valid Accounts | [SSH failures and success](../rules/successful_auth_after_failures.yml) | [Repeated failures and a successful login for the same IP and account within 15 minutes](../tests/positive/successful_auth_after_failures.log) | Covered |
+| [T1078](https://attack.mitre.org/techniques/T1078/) | Valid Accounts | [SSH success after failures](../rules/successful_auth_after_failures.yml) | [At least 5 failures in 5 minutes, then a strictly later success within 15 minutes for the same IP and account](../tests/positive/successful_auth_after_failures.log) | Covered |
 | [T1078.003](https://attack.mitre.org/techniques/T1078/003/) | Local Accounts | [Direct root login attempt](../rules/root_login_attempt.yml) | [Failed SSH authentication as root](../tests/positive/root_login_attempt.log) | Covered |
 | [T1136.001](https://attack.mitre.org/techniques/T1136/001/) | Local Account | [Local account creation](../rules/user_account_created.yml) | [A new local user recorded by `useradd`](../tests/positive/user_account_created.log) | Covered |
 
@@ -27,5 +27,5 @@
 
 ## Interpreting the results
 
-- **Event order:** The T1078 rule uses Sigma's [`temporal` correlation](https://sigmahq.io/sigma-specification/specification/sigma-correlation-rules-specification.html). It groups related events without enforcing their order. The Python tests confirm that either order can match. Check event timestamps before reporting that a login followed repeated failures.
+- **Event order:** [Ordered temporal correlation](https://sigmahq.io/sigma-specification/specification/sigma-correlation-rules-specification.html) requires the failure threshold first. The Python harness and [custom conversion](../tools/convert.py) compare the login time against actual qualifying failure times. A success before or tied with the only qualifying failure is not enough. Conversion does not establish live SIEM behavior.
 - **PAM regression:** The [negative sample](../tests/negative/pam_format_regression.log) contains one failed SSH login for a non-root account. The tests verify `user=spray01`, `src_ip=192.168.126.129`, and `service=sshd`. The event must match the base failure selector without triggering a final alert.
