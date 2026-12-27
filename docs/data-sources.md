@@ -28,7 +28,7 @@ Each sample should trigger its corresponding detection.
 | --- | --- | ---: | --- |
 | [SSH brute force](../tests/positive/ssh_brute_force.log) | `auth.log`: 1–2, 24–119 | 98 | One source IP generates 98 failures for one account in 82 seconds, exceeding the threshold of five in five minutes. |
 | [SSH password spraying](../tests/positive/ssh_password_spray.log) | `password_spray.log`: 1–15 | 15 | One IP reaches five distinct accounts in the first 8 minutes and 2 seconds. Each account appears three times across the full sample. |
-| [Successful authentication after failures](../tests/positive/successful_auth_after_failures.log) | `auth.log`: 104–119, 186 | 17 | An accepted login follows 16 failures for the same account and IP by 88 seconds. The sample has this order, but the rule uses unordered `temporal` correlation. |
+| [Successful authentication after failures](../tests/positive/successful_auth_after_failures.log) | `auth.log`: 104–119, 186 | 17 | An accepted login follows 16 failures for the same account and IP by 88 seconds. The `temporal_ordered` rule requires this order. Regression tests also simulate earlier and tied logins in memory without changing the source lines. |
 | [Direct root login attempts](../tests/positive/root_login_attempt.log) | `Linux_2k.log`: 4–13 | 10 | The SSH failure messages identify the account as `user=root`. The remote host is a hostname, so the match does not depend on extracting an IPv4 address. |
 | [Local user account creation](../tests/positive/user_account_created.log) | `sift_auth.log`: 122–123, 132–133, 142–143, 152–153, 162–163 | 10 | Five `new user:` messages match. The five accompanying `new group:` messages provide context. |
 
@@ -62,4 +62,4 @@ python -m pytest tests/test_rules.py -k "test_pam" -v
 
 The second command runs the two PAM checks included in the full suite. The tests verify detection behavior, not the origin of the logs.
 
-[Full test results](evidence/07-pytest-results.png) · [PAM checks](evidence/06-pam-regressions.png) · [Project report](Detection-as-Code-Project-Report.pdf)
+[Earlier 37-test results](evidence/07-pytest-results.png) · [PAM checks](evidence/06-pam-regressions.png) · [Project report](Detection-as-Code-Project-Report.pdf)
