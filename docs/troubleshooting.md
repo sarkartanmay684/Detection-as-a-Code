@@ -21,24 +21,17 @@ Run each check separately. Stop at the first error. In PowerShell, `$LASTEXITCOD
 & $python -m sigma.cli.main check .\rules
 if ($LASTEXITCODE -ne 0) { throw "Sigma validation failed" }
 
-& $python -m sigma.cli.main convert -t splunk --without-pipeline .\rules
+& $python .\tools\convert.py splunk --check
 if ($LASTEXITCODE -ne 0) { throw "Splunk conversion failed" }
 
-& $python -m sigma.cli.main convert -t esql --without-pipeline .\rules
+& $python .\tools\convert.py esql --check
 if ($LASTEXITCODE -ne 0) { throw "ES|QL conversion failed" }
 
 & $python -m pytest .\tests -v
 if ($LASTEXITCODE -ne 0) { throw "Fixture tests failed" }
 ```
 
-**Validation results:** [Zero validation issues](evidence/01-sigma-validation.png),
-[generated Splunk SPL](evidence/02-splunk-conversion.png),
-[generated Elasticsearch ES|QL](evidence/03-esql-conversion.png),
-and [37 passing automated tests](evidence/07-pytest-results.png).
-
-These results demonstrate successful Sigma validation, query generation,
-and automated testing. They do not demonstrate execution against live
-SIEM environments.
+Expected: **45 passed**, including 42 rule tests and three conversion tests. The [37-test result](evidence/07-pytest-results.png) and [earlier CI screenshot](evidence/09-github-actions.png) predate ordered correlation. The [original SPL](evidence/02-splunk-conversion.png) and [original ES|QL](evidence/03-esql-conversion.png) screenshots are historical.
 
 ## Setup and file errors
 
@@ -72,15 +65,20 @@ The [negative fixture](../tests/negative/pam_format_regression.log) now contains
 & $python -m pytest .\tests\test_rules.py -k "test_pam or (test_positive and TestPasswordSpray)" -v
 ```
 
-Expected: **3 passed**. The two PAM tests check that the base selector matches, no final alert fires, and the parser extracts `spray01`, `192.168.126.129`, and `sshd`. The third checks the multi-account sample. The [PAM regression screenshot](evidence/06-pam-regressions.png)
-confirms that both the PAM field extraction test and the
-authentication-format regression test passed successfully.
+Expected: **3 passed**. The two PAM tests check that the base selector matches, no final alert fires, and the parser extracts `spray01`, `192.168.126.129`, and `sshd`. The third checks the multi-account sample. See the [PAM checks](evidence/06-pam-regressions.png).
 
 ## Sigma passed validation but conversion failed
 
-### Processing pipeline required by backend
+### Why the standard conversion command is not the project check
 
-The first Splunk conversion omitted a processing pipeline. For this project's query-generation check, both commands above explicitly use `--without-pipeline`. The Elasticsearch query target is `esql`. Leave output visible during diagnosis so you can inspect the generated queries.
+The pinned pySigma ES|QL backend (2.3.0) rejects `temporal_ordered`. The Splunk backend (3.3.0) translates the nested failure count with `bin _time span=5m`. For example, failures at 09:39:51 fall into the 09:35:00 bucket. A success at 09:39:50 could then look later than that bucket even though it came first.
+
+Use [the project converter](../tools/convert.py). It extends the backends only for this specific two-step ordered correlation. It requires the expected rule references, groups and count operator. It does not relax the rule to unordered matching. The conversions use no environment-specific processing pipeline.
+
+- **How it works:** for each distinct failure time per IP and user, count all failure records in the preceding five minutes, including both endpoints. Require at least five and a success strictly later, at most 15 minutes after that failure. Multiple failures at the same second still contribute separate records. The output groups matching logins by timestamp, IP and user.
+- **If an example differs:** run the same converter without `--check`, compare it with the saved file and verify the pinned versions. If the change is intentional, run with `--write`, then inspect `git diff -- examples`. Do not regenerate examples just to silence a failure.
+- **If your timing test is green:** open the assertion in `test_temporal_reversed_timestamps`. It must now say `assertFalse` for the earlier login. The old test was green for the opposite reason.
+- **Lab scope:** use small, bounded time ranges and normalized, nonempty single-value fields. For ES|QL use a version with [INLINE STATS](https://www.elastic.co/docs/reference/query-languages/esql/commands/inlinestats-by) and [MV_EXPAND](https://www.elastic.co/docs/reference/query-languages/esql/commands/mv_expand), keyword strings for `src_ip` and `user`, and a date `@timestamp`. In SPL, set an index and sourcetype in **both** search branches. Narrow the ES|QL wildcard source. Do not run the generic examples across all production data. Expanding candidate times can be expensive and hit engine limits.
 
 For a real deployment, verify the Splunk index and sourcetype or Elastic data stream and map `message`, `src_ip`, `user` and event time to the indexed fields. Sigma's `logsource` does not parse raw records.
 
@@ -99,4 +97,4 @@ To isolate a recurrence:
 The [Python harness](../tests/test_rules.py) reads detections, rule references, grouping fields and correlation settings from YAML. It evaluates the subset used here, not generated backend queries. Check these points before comparing results:
 
 - **Window boundaries.** The first five accounts in the spray fixture appear from 09:34:34 to 09:42:36. A rolling ten-minute window includes all five. Fixed ten-minute buckets split that group at 09:40, with two accounts before the boundary and three after. Compare that first group separately from the later attempts.
-- **Event order.** The Sigma rule uses unordered `temporal` correlation. The test changes timestamps so a success comes first and still expects a match. Inspect the event sequence before inferring that the success came last.
+- **Event order.** For the T1078 sample, a success at 09:39:50 or 09:39:51 must not match the failures at 09:39:51. The original success at 09:41:19 should match. Test each case separately. Keep other fixtures out of the same time range because some log lines overlap.
