@@ -198,6 +198,20 @@ authentication correlation and includes 45 automated tests.
 
 [View successful GitHub Actions Run #89](https://github.com/sarkartanmay684/Detection-as-a-Code/actions/runs/52105014957)
 
+#### GitHub Actions Test Execution Evidence
+
+The automated CI workflow successfully completed Sigma validation,
+Splunk SPL conversion, Elasticsearch ES|QL conversion, and all
+45 automated Python tests.
+
+| Validation evidence | Screenshot |
+|---|---|
+| CI workflow and backend validation | [View Screenshot](docs/evidence/12-github-actions-ordered.png) |
+| Automated test execution | [View Screenshot](docs/evidence/12-github-actions-ordered-1.png) |
+| Final result: 45 tests passed | [View Screenshot](docs/evidence/12-github-actions-ordered-2.png) |
+
+[View Latest Workflow History](https://github.com/sarkartanmay684/Detection-as-a-Code/actions/workflows/validate.yml)
+
 The ordered T1078 detection uses a project-specific extension
 to the pySigma backends. Validation covers rule syntax,
 generated query consistency and automated detection tests.
