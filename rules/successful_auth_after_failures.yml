@@ -39,7 +39,7 @@ tags:
   - attack.initial-access
   - attack.t1078
 correlation:
-  type: temporal
+  type: temporal_ordered
   rules:
     - linux_ssh_repeated_failures
     - linux_ssh_successful_authentication
