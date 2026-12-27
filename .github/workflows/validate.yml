@@ -1,0 +1,51 @@
+name: Validate detection rules
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip check
+
+      - name: Display installed versions
+        run: |
+          python -m pip show sigma-cli pysigma
+          python -m pip show pysigma-backend-splunk
+          python -m pip show pysigma-backend-elasticsearch
+          sigma list targets
+
+      - name: Validate Sigma rules
+        run: sigma check rules/
+
+      # The ordered T1078 extension uses the pinned pySigma backends.
+      - name: Convert rules to Splunk
+        run: python tools/convert.py splunk --check
+
+      - name: Convert rules to Elasticsearch ES|QL
+        run: python tools/convert.py esql --check
+
+      - name: Run positive and negative tests
+        run: python -m pytest tests/ -v
