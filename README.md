@@ -180,6 +180,29 @@ The [coverage matrix](docs/coverage-matrix.md) lists the five ATT&CK mappings an
 
 These checks do not execute the queries against live Splunk or Elasticsearch. The ordered templates target small, time-bounded Linux authentication datasets. Map the fields, select a lab index and verify actual results before deployment.
 
+### Latest Validation Evidence
+
+The updated detection framework enforces chronological SSH
+authentication correlation and includes 45 automated tests.
+
+| Validation | Result | Evidence |
+|---|---|---|
+| Sigma rule validation | 0 errors and 0 issues | [Screenshot](docs/evidence/17-sigma-validation.png) |
+| Complete automated test suite | 45 passed | [Screenshot](docs/evidence/11-pytest-45.png) |
+| Chronological correlation testing | 7 passed | [Screenshot](docs/evidence/13-t1078-ordering.png) |
+| Splunk SPL generation | 5 detections | [Screenshot](docs/evidence/14-splunk-ordered-conversion.png) |
+| Elasticsearch ES\|QL generation | 5 detections | [Screenshot](docs/evidence/15-esql-ordered-conversion.png) |
+| Backend conversion regression tests | 3 passed | [Screenshot](docs/evidence/16-backend-conversion-tests.png) |
+| PAM regression testing | 2 passed | [Screenshot](docs/evidence/18-pam-regression.png) |
+| GitHub Actions CI | Successful | [Screenshot](docs/evidence/12-github-actions-ordered.png) |
+
+[View successful GitHub Actions Run #89](https://github.com/sarkartanmay684/Detection-as-a-Code/actions/runs/52105014957)
+
+The ordered T1078 detection uses a project-specific extension
+to the pySigma backends. Validation covers rule syntax,
+generated query consistency and automated detection tests.
+Live SIEM execution has not been verified.
+
 ### Evidence from the earlier 37-test version
 
 [Run #63](https://github.com/sarkartanmay684/Detection-as-a-Code/actions/runs/51846733432) and its [CI screenshot](docs/evidence/09-github-actions.png) predate strict ordering. The screenshots below are historical, not evidence for the 45-test suite.
