@@ -4,7 +4,7 @@
 
 Five Sigma detections cover suspicious SSH activity and local account creation on Linux. The project pairs each detection with sample logs, checks the expected behavior with Python and pytest, and uses GitHub Actions to validate the rules and generate queries for Splunk and Elasticsearch.
 
-**[Read the project report (PDF)](docs/Detection-as-Code-Project-Report.pdf)** · [Coverage matrix](docs/coverage-matrix.md) · [Validation screenshots](docs/evidence/) · [Workflow history](https://github.com/sarkartanmay684/Detection-as-a-Code/actions/workflows/validate.yml)
+**[Read the original project report (PDF)](docs/Detection-as-Code-Project-Report.pdf)** · [Coverage matrix](docs/coverage-matrix.md) · [Validation screenshots](docs/evidence/) · [Workflow history](https://github.com/sarkartanmay684/Detection-as-a-Code/actions/workflows/validate.yml)
 
 ## Project overview
 
@@ -21,7 +21,7 @@ The sequence warrants investigation, but it does not establish that the account 
 
 | Resource | What to look for |
 | --- | --- |
-| [Project report](docs/Detection-as-Code-Project-Report.pdf) | Investigation, implementation, and findings |
+| [Project report](docs/Detection-as-Code-Project-Report.pdf) | Original investigation and implementation, before the ordered update |
 | [Data sources](docs/data-sources.md) | How the log samples were selected and where they overlap |
 | [Troubleshooting](docs/troubleshooting.md) | How to investigate metadata, parsing, and conversion failures |
 | [Splunk SPL examples](examples/splunk_queries.txt) · [Elasticsearch ES\|QL examples](examples/esql_queries.txt) | Saved query output for comparison with a local conversion |
@@ -33,16 +33,29 @@ The sequence warrants investigation, but it does not establish that the account 
 | --- | --- | --- |
 | [SSH brute force](rules/ssh_brute_force.yml) | [T1110.001](https://attack.mitre.org/techniques/T1110/001/) Password Guessing | At least 5 failed SSH logins for one source IP and username within 5 minutes. |
 | [SSH password spraying](rules/ssh_password_spray.yml) | [T1110.003](https://attack.mitre.org/techniques/T1110/003/) Password Spraying | Failed SSH logins for at least 5 distinct usernames from one IP within 10 minutes. |
-| [SSH failures and success](rules/successful_auth_after_failures.yml) | [T1078](https://attack.mitre.org/techniques/T1078/) Valid Accounts | The repeated-failure threshold and a successful login for the same IP and username within 15 minutes. |
+| [SSH success after failures](rules/successful_auth_after_failures.yml) | [T1078](https://attack.mitre.org/techniques/T1078/) Valid Accounts | Five or more failures in five minutes, then a strictly later success within 15 minutes of a qualifying failure, for the same IP and username. |
 | [Direct root login](rules/root_login_attempt.yml) | [T1078.003](https://attack.mitre.org/techniques/T1078/003/) Local Accounts | A successful or failed SSH login involving the root account. |
 | [Local account creation](rules/user_account_created.yml) | [T1136.001](https://attack.mitre.org/techniques/T1136/001/) Local Account | A Linux `useradd` message containing `new user: name=` or an audit record containing `type=ADD_USER`. |
 
-**Event order matters.** The Sigma rule for SSH failures and success uses `temporal` correlation. It groups related events within a time window without enforcing their order. The [test suite](tests/test_rules.py) also moves the success to one second **before** the first failure and expects a match. Check the raw timestamps before concluding that the login came last.
+**What changed for T1078?** [The correlation](rules/successful_auth_after_failures.yml) uses `temporal_ordered`. A failure qualifies when it completes a rolling five-minute window containing at least five failures for that IP and username. A success counts only if it is **later** than a qualifying failure and no more than 15 minutes after it. If the only qualifying failure and success have the same timestamp, the order is unknown and the test rejects the sequence.
+
+The sample has 16 failures at 09:39:51. The [regression tests](tests/test_rules.py) keep the log messages intact and change the parsed times in memory.
+
+| Successful login | Expected T1078 result |
+| --- | --- |
+| 09:39:50, before the failures | No match |
+| 09:39:51, tied with the failures | No match |
+| 09:41:19, original login | Match |
+| 09:54:51, exactly 15 minutes later | Match |
+| 09:54:52, one second outside the window | No match |
+
+A success can precede a later batch of failures and still match an earlier qualifying batch. The evaluator compares timestamps, not the order lines appear in a file.
 
 ## Repository structure
 
 - [`rules/`](rules/) contains five YAML files. Some contain both a base event rule and a correlation rule.
 - [`tests/test_rules.py`](tests/test_rules.py) reads the [positive](tests/positive/) and [negative](tests/negative/) log samples.
+- [`tools/convert.py`](tools/convert.py) extends the two pySigma backends for the ordered rule. [`tests/test_conversion.py`](tests/test_conversion.py) checks the generated text.
 - [`examples/`](examples/) contains the generated query text. [`docs/`](docs/) contains the report, supporting notes, and evidence.
 - [`requirements.txt`](requirements.txt) pins the Python dependencies. [`.github/workflows/validate.yml`](.github/workflows/validate.yml) defines the automated checks.
 
@@ -90,20 +103,16 @@ The [recorded validation result](docs/evidence/01-sigma-validation.png) shows no
 
 ## Splunk and ES|QL conversion
 
+From the repository root, use the project converter. Each command generates five final queries and compares them with the saved examples.
+
 ```bash
-sigma convert -t splunk --without-pipeline rules/
-sigma convert -t esql --without-pipeline rules/
+python tools/convert.py splunk --check
+python tools/convert.py esql --check
 ```
 
-If PowerShell cannot find `sigma`, use the active Python interpreter:
+Omit `--check` to display the queries. Use `--write` only after reviewing an intentional change, then review the diff in [examples/](examples/). The headings between queries are labels, not search commands.
 
-```powershell
-python -m sigma.cli.main check .\rules
-python -m sigma.cli.main convert -t splunk --without-pipeline .\rules
-python -m sigma.cli.main convert -t esql --without-pipeline .\rules
-```
-
-The [Splunk SPL](docs/evidence/02-splunk-conversion.png) and [Elasticsearch ES|QL](docs/evidence/03-esql-conversion.png) screenshots show query generation. The commands use `--without-pipeline` to omit environment-specific mappings. The project does not demonstrate deployment or query execution against a live SIEM.
+**Why a project converter?** The pinned ES|QL backend rejects `temporal_ordered` directly. The stock SPL output rounds the nested failure time into a five-minute bucket before comparing it with the login. The extension keeps the real failure timestamps. Both backends still translate the SSH selectors and all four other detections. Only the ordered T1078 aggregation is custom. See [troubleshooting](docs/troubleshooting.md) for the exact checks and limitations.
 
 ## Positive and negative testing
 
@@ -111,27 +120,11 @@ The [Splunk SPL](docs/evidence/02-splunk-conversion.png) and [Elasticsearch ES|Q
 python -m pytest tests/ -v
 ```
 
-The suite contains **37 tests** using nine log samples.
-The [automated test results](docs/evidence/07-pytest-results.png)
-confirm that all 37 tests passed successfully.
+The suite contains **45 tests**: 42 in the rule harness and three in the converter suite. The nine log samples are unchanged. To run the seven timing tests alone:
 
-### Latest Local Validation Evidence
-
-All 37 automated tests passed successfully with a process exit code of 0.
-The updated testing framework evaluates detection logic and correlation
-parameters directly from the project's Sigma YAML definitions.
-
-| Validation | Result | Evidence |
-|---|---|---|
-| Complete test execution | 37 tests collected | [Screenshot](docs/evidence/04-pytest_result.png) |
-| Pytest final results | 37 passed, exit code 0 | [Screenshot](docs/evidence/07-pytest-results.png) |
-| PAM field extraction and regression | 2 passed | [Screenshot](docs/evidence/06-pam-regressions.png) |
-| YAML threshold modification | 1 passed | [Screenshot](docs/evidence/08-yaml-threshold-test.png) |
-
-The YAML threshold regression test confirms that modifying the
-detection threshold in a temporary copy of the Sigma rule changes
-the expected detection behavior without modifying the Python
-detection logic.
+```bash
+python -m pytest tests/test_rules.py -k test_temporal -v
+```
 
 | Test group | Count | What it checks |
 | --- | ---: | --- |
@@ -141,14 +134,15 @@ detection logic.
 | Negative samples | 15 | Each of the five detections stays quiet for normal logins, sudo activity, and cron sessions. |
 | PAM regression | 2 | One non-root failure matches the base SSH selector without firing a final alert. A separate test verifies the username, IP, and service. |
 | YAML behavior | 5 | Changing the threshold, selector, condition, grouping, time window, or distinct field changes the match as expected. |
-| Temporal correlation | 2 | Check both event orders, unrelated accounts and IPs, the outer window, and the nested failure threshold. |
+| Temporal correlation | 7 | Check event order, ties, grouping, shuffled input, rolling windows, threshold timing and YAML references. |
+| Conversion | 3 | Check five outputs per backend, changes to YAML settings and rejection of an unordered downgrade. |
 | Invalid rules | 2 | Reject missing rule references and unsupported syntax. |
 
-The [test harness](tests/test_rules.py) reads each YAML document and resolves rule names and IDs across files. It evaluates the selectors and conditions used here, including literal matches, `|contains`, lists, Boolean expressions, and `1 of selection_*`. The YAML supplies the grouping fields, time windows, and thresholds for `event_count`, `value_count`, and unordered `temporal` correlation.
+The [test harness](tests/test_rules.py) reads each YAML document and resolves rule names and IDs across files. It evaluates the selectors and conditions used here, including literal matches, `|contains`, lists, Boolean expressions, and `1 of selection_*`. The YAML supplies the grouping fields, time windows, and thresholds for `event_count`, `value_count`, and two-step `temporal_ordered` correlation.
 
 For example, `test_yaml_threshold_change` writes temporary copies of the brute-force rule. With `gte: 5`, five failures match. Changing only the copy to `gte: 10` means nine are insufficient and ten match. The repository rules stay unchanged.
 
-This evaluator covers the features used in this project, not all Sigma syntax. It does not run SPL or ES|QL. Run the same tests with Python's standard runner and PyYAML if pytest is unavailable:
+This evaluator covers the features used in this project, not all Sigma syntax. It does not run SPL or ES|QL. With the pinned dependencies installed, the same tests also run under Python’s standard test runner:
 
 ```bash
 python -m unittest discover -s tests -v
@@ -164,7 +158,7 @@ The [regression sample](tests/negative/pam_format_regression.log) contains one n
 python -m pytest tests/test_rules.py -k "test_pam" -v
 ```
 
-[View PAM parsing and regression results](docs/evidence/06-pam-regressions.png)
+[View the earlier PAM regression results](docs/evidence/06-pam-regressions.png)
 
 ## Logsource and backend mapping
 
@@ -176,43 +170,21 @@ Before using these queries with indexed data, check that both SSH formats popula
 
 The [coverage matrix](docs/coverage-matrix.md) lists the five ATT&CK mappings and the gaps. The project does not cover offline password cracking, SSH key persistence, or changes to PAM configuration.
 
-- **Time windows:** The Python tests use rolling windows. The saved queries use fixed time buckets, which can split related events across a boundary.
+- **Time windows:** The Python tests use rolling windows. The ordered extension uses rolling windows. The standalone brute-force and spray queries use fixed buckets, which can split related events across a boundary.
 - **Password spraying:** The rule counts distinct accounts, not passwords. Shared jump hosts or misconfigured automation can produce a similar pattern.
 - **Account creation:** A new account can be part of approved onboarding. Check provisioning records before escalating.
 
 ## Continuous Integration Validation
 
-The [GitHub Actions workflow](.github/workflows/validate.yml)
-automatically validates the detection rules on every push,
-pull request, and manual workflow execution.
+[GitHub Actions](.github/workflows/validate.yml) checks the Sigma files, regenerates and compares both sets of five queries, then runs the 45 tests. Runs start on pushes, pull requests and manual dispatch. Open the [workflow history](https://github.com/sarkartanmay684/Detection-as-a-Code/actions/workflows/validate.yml) and check the commit ID for the branch under review.
 
-### Validation Results
+These checks do not execute the queries against live Splunk or Elasticsearch. The ordered templates target small, time-bounded Linux authentication datasets. Map the fields, select a lab index and verify actual results before deployment.
 
-| Validation Stage | Result |
-|---|---|
-| Dependency installation | ✅ Passed |
-| Sigma rule validation | ✅ Passed |
-| Splunk SPL conversion | ✅ Passed |
-| Elasticsearch ES\|QL conversion | ✅ Passed |
-| Automated Python testing | ✅ 37 passed |
-| PAM parsing and regression testing | ✅ Passed |
-| YAML-driven regression testing | ✅ Passed |
+### Evidence from the earlier 37-test version
 
-### GitHub Actions Evidence
+[Run #63](https://github.com/sarkartanmay684/Detection-as-a-Code/actions/runs/51846733432) and its [CI screenshot](docs/evidence/09-github-actions.png) predate strict ordering. The screenshots below are historical, not evidence for the 45-test suite.
 
-- [Successful GitHub Actions Run #63](https://github.com/sarkartanmay684/Detection-as-a-Code/actions/runs/51846733432)
-- [CI Workflow Validation Screenshot](docs/evidence/09-github-actions.png)
-- [CI Automated Testing Results - 37 Passed](docs/evidence/10-github-actions.png)
-- [Complete Workflow History](https://github.com/sarkartanmay684/Detection-as-a-Code/actions/workflows/validate.yml)
-
-### Validation Scope
-
-The CI workflow verifies Sigma rule validation, query conversion,
-and automated detection testing using positive and negative
-log samples.
-
-These checks do not verify deployment or query execution against
-live Splunk or Elasticsearch environments.
+[Original SPL](docs/evidence/02-splunk-conversion.png) · [Original ES|QL](docs/evidence/03-esql-conversion.png) · [Test collection](docs/evidence/04-pytest_result.png) · [37-test summary](docs/evidence/07-pytest-results.png) · [PAM checks](docs/evidence/06-pam-regressions.png) · [Threshold test](docs/evidence/08-yaml-threshold-test.png)
 
 ## References
 
