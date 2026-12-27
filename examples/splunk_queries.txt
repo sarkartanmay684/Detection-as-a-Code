@@ -1,0 +1,37 @@
+=== root_login_attempt.yml ===
+message="*sshd*" (message IN ("*Failed password*", "*Accepted password*", "*Accepted publickey*", "*Accepted keyboard-interactive*", "*authentication failure*")) (user="root" OR message IN ("*for root from*", "*for invalid user root*", "*user=root*"))
+
+=== ssh_brute_force.yml ===
+message="*sshd*" (message IN ("*Failed password*", "*authentication failure*"))
+
+| bin _time span=5m
+| stats count as event_count by _time src_ip user
+
+| search event_count >= 5
+
+=== ssh_password_spray.yml ===
+message="*sshd*" (message IN ("*Failed password*", "*authentication failure*"))
+
+| bin _time span=10m
+| stats dc(user) as value_count by _time src_ip
+
+| search value_count >= 5
+
+=== successful_auth_after_failures.yml ===
+| multisearch
+    [ search message="*sshd*" (message IN ("*Failed password*", "*authentication failure*")) | eval dac_fail=1, dac_ok=0 ]
+    [ search message="*sshd*" (message IN ("*Accepted password*", "*Accepted publickey*", "*Accepted keyboard-interactive*")) | eval dac_fail=0, dac_ok=1 ]
+| where isnotnull(src_ip) AND isnotnull(user) AND src_ip!="" AND user!=""
+| eval dac_time=if(dac_fail=1,_time,null())
+| eventstats values(dac_time) AS dac_end BY src_ip user
+| mvexpand dac_end
+| eval dac_end=tonumber(dac_end)
+| eval dac_counted=if(dac_fail=1 AND _time>=dac_end-300 AND _time<=dac_end,1,0)
+| eval dac_login=if(dac_ok=1 AND _time>dac_end AND _time<=dac_end+900,_time,null())
+| stats sum(dac_counted) AS failures values(dac_login) AS login_time BY src_ip user dac_end
+| where failures>=5 AND isnotnull(login_time)
+| mvexpand login_time
+| stats max(dac_end) AS last_qualifying_failure BY src_ip user login_time
+
+=== user_account_created.yml ===
+message IN ("*new user: name=*", "*type=ADD_USER*")
